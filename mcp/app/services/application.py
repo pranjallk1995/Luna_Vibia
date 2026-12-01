@@ -28,8 +28,8 @@ from app.data.storage import TrackStorage
 from app.services.uploads import UploadLinkStore
 from app.integrations.audio import AudioProbe, MusicFeatures
 from app.integrations.captioning import OllamaCaptioner
-from app.integrations.clap import ClapEncoder
-from app.integrations.speakers import Speaker, SpeakerPlayer
+from app.integrations.clap import ClapEncoder, IdleClapEncoder
+from app.integrations.speakers import OwnerSpeakers, Speaker, SpeakerPlayer
 from app.integrations.visia import VisiaImageCatalog, VisiaUnavailableError
 
 
@@ -1378,9 +1378,9 @@ class VibiaService:
         tracks: TrackRepository,
         public_urls: PublicURLRepository,
         captioner: OllamaCaptioner,
-        encoder: ClapEncoder,
+        encoder: ClapEncoder | IdleClapEncoder,
         covers: VisiaImageCatalog,
-        player: SpeakerPlayer | None = None,
+        player: SpeakerPlayer | OwnerSpeakers | None = None,
         playlist_repository: PlaylistRepository | None = None,
     ) -> "VibiaService":
         """Wire the use cases around the given persistence and analysis adapters."""

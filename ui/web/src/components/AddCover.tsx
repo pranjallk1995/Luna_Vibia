@@ -60,7 +60,7 @@ export function AddCover({ track, actions, settings, className, label }: Props) 
         {label && <span>{busy ? "Storing…" : label}</span>}
       </button>
       <input ref={input} type="file" hidden accept={settings.cover_upload_types.map((type) => `.${type}`).join(",")}
-        onChange={(event) => { store(event.target.files?.[0]); event.target.value = ""; }} />
+        onChange={(event) => { void store(event.target.files?.[0]); event.target.value = ""; }} />
     </>
   );
 }
