@@ -214,6 +214,7 @@ class VibiaMCPTools:
         self._register_playback_tools()
         self._register_playlist_tools()
         self._register_mutation_tools()
+        self._register_cover_tools()
 
     def _register_library_tools(self) -> None:
         server, visible, search, playlists, indexer = (
@@ -706,6 +707,9 @@ class VibiaMCPTools:
                 return {"status": "modified", **visible.ingest_bytes(name, source.data, replace=True)}
 
             return await offload(replace)
+
+    def _register_cover_tools(self) -> None:
+        server, visible = self.server, self.service.visible
 
         @server.tool()
         async def set_track_cover(name: str, cover_url: str | None = None) -> dict[str, Any]:

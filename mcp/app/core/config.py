@@ -8,6 +8,12 @@ from typing import ClassVar
 from urllib.parse import urlparse
 
 
+def refuse(problem: bool, message: str) -> None:
+    """Stop at start-up with ``message`` when a setting has ``problem``."""
+    if problem:
+        raise RuntimeError(message)
+
+
 @dataclass(frozen=True)
 class AppConfig:
     """Immutable backend settings loaded from environment variables."""
@@ -145,53 +151,63 @@ class AppConfig:
     def from_env(cls) -> "AppConfig":
         """Build and validate backend configuration from the environment."""
         database_url = os.getenv("DATABASE_URL", "").strip()
-        if not database_url:
-            raise RuntimeError("DATABASE_URL is required.")
+        refuse(not database_url, "DATABASE_URL is required.")
         ollama_url = os.getenv("OLLAMA_URL", "http://luna-sentia-ollama:11434").rstrip("/")
         parsed = urlparse(ollama_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise RuntimeError("OLLAMA_URL must be a valid HTTP(S) URL.")
+        refuse(parsed.scheme not in {"http", "https"} or not parsed.netloc, "OLLAMA_URL must be a valid HTTP(S) URL.")
         caption_model = os.getenv("CAPTION_MODEL", "huihui_ai/qwen3-vl-abliterated:8b-instruct").strip()
-        if not caption_model:
-            raise RuntimeError("CAPTION_MODEL cannot be blank.")
+        refuse(not caption_model, "CAPTION_MODEL cannot be blank.")
         visia_api_url = os.getenv("LUNAVISIA_API_URL", cls.visia_api_url).strip().rstrip("/")
         parsed = urlparse(visia_api_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise RuntimeError("LUNAVISIA_API_URL must be a valid HTTP(S) URL.")
+        refuse(
+            parsed.scheme not in {"http", "https"} or not parsed.netloc,
+            "LUNAVISIA_API_URL must be a valid HTTP(S) URL.",
+        )
         placeholder_cover_id = os.getenv("LUNAVIBIA_PLACEHOLDER_COVER_ID", "").strip().lower()
-        if placeholder_cover_id and not re.fullmatch(
-            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", placeholder_cover_id
-        ):
-            raise RuntimeError("LUNAVIBIA_PLACEHOLDER_COVER_ID must be a Luna Visia image ID (a UUID).")
+        refuse(
+            placeholder_cover_id and not re.fullmatch( r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", placeholder_cover_id ),
+            "LUNAVIBIA_PLACEHOLDER_COVER_ID must be a Luna Visia image ID (a UUID).",
+        )
         visia_companion_token = os.getenv("LUNAVISIA_COMPANION_TOKEN", "").strip()
-        if visia_companion_token and len(visia_companion_token) < 32:
-            raise RuntimeError("LUNAVISIA_COMPANION_TOKEN must contain at least 32 characters.")
+        refuse(
+            visia_companion_token and len(visia_companion_token) < 32,
+            "LUNAVISIA_COMPANION_TOKEN must contain at least 32 characters.",
+        )
         track_dir = Path(os.getenv("TRACK_DIR", "/data/tracks"))
         public_base_url = os.getenv("LUNAVIBIA_PUBLIC_BASE_URL", "").strip().rstrip("/")
         if public_base_url:
             public_url = urlparse(public_base_url)
-            if public_url.scheme != "https" or not public_url.netloc:
-                raise RuntimeError("LUNAVIBIA_PUBLIC_BASE_URL must be a valid HTTPS URL.")
+            refuse(
+                public_url.scheme != "https" or not public_url.netloc,
+                "LUNAVIBIA_PUBLIC_BASE_URL must be a valid HTTPS URL.",
+            )
         api_token = os.getenv("LUNAVIBIA_API_TOKEN", "").strip()
-        if len(api_token) < 32:
-            raise RuntimeError("LUNAVIBIA_API_TOKEN must contain at least 32 characters.")
+        refuse(len(api_token) < 32, "LUNAVIBIA_API_TOKEN must contain at least 32 characters.")
         mcp_public_url = os.getenv("MCP_PUBLIC_URL", "").strip().rstrip("/")
         if mcp_public_url:
             parsed_public_url = urlparse(mcp_public_url)
             local = parsed_public_url.scheme == "http" and parsed_public_url.hostname in {"localhost", "127.0.0.1"}
-            if not parsed_public_url.netloc or (parsed_public_url.scheme != "https" and not local):
-                raise RuntimeError("MCP_PUBLIC_URL must be an HTTPS URL (plain HTTP only on localhost).")
+            refuse(
+                not parsed_public_url.netloc or (parsed_public_url.scheme != "https" and not local),
+                "MCP_PUBLIC_URL must be an HTTPS URL (plain HTTP only on localhost).",
+            )
         speaker_helper_url = os.getenv("LUNAVIBIA_SPEAKER_HELPER_URL", "").strip().rstrip("/")
         if speaker_helper_url:
             parsed_helper_url = urlparse(speaker_helper_url)
-            if parsed_helper_url.scheme not in {"http", "https"} or not parsed_helper_url.netloc:
-                raise RuntimeError("LUNAVIBIA_SPEAKER_HELPER_URL must be a valid HTTP(S) URL.")
+            refuse(
+                parsed_helper_url.scheme not in {"http", "https"} or not parsed_helper_url.netloc,
+                "LUNAVIBIA_SPEAKER_HELPER_URL must be a valid HTTP(S) URL.",
+            )
         clap_device = os.getenv("CLAP_DEVICE", "auto").strip().lower()
-        if clap_device not in cls.CLAP_DEVICES:
-            raise RuntimeError(f"CLAP_DEVICE must be one of: {', '.join(sorted(cls.CLAP_DEVICES))}.")
+        refuse(
+            clap_device not in cls.CLAP_DEVICES,
+            f"CLAP_DEVICE must be one of: {', '.join(sorted(cls.CLAP_DEVICES))}.",
+        )
         starter_pack_url = os.getenv("LUNAVIBIA_STARTER_PACK_URL", "").strip()
-        if starter_pack_url and urlparse(starter_pack_url).scheme not in {"http", "https"}:
-            raise RuntimeError("LUNAVIBIA_STARTER_PACK_URL must be an HTTP(S) URL, or blank.")
+        refuse(
+            starter_pack_url and urlparse(starter_pack_url).scheme not in {"http", "https"},
+            "LUNAVIBIA_STARTER_PACK_URL must be an HTTP(S) URL, or blank.",
+        )
         return cls(
             starter_pack_url=starter_pack_url,
             clap_device=clap_device,

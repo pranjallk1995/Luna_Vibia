@@ -220,6 +220,31 @@ class SpeakerPlayer:
             "-f", "pulse", "-name", self.CLIENT_NAME, *device, name,
         ]
 
+    def _play_one(self, name: str, path: Path, sink: str | None, seconds: float, stop: threading.Event) -> bool:
+        """Play one track to its end; False when playback should stop (stopped, or ffmpeg failed)."""
+        with self._lock:
+            if stop.is_set():
+                return False
+            self._state["now_playing"] = name
+            self._track_started = time.monotonic() - seconds
+            process = self._process = subprocess.Popen(
+                self._command(path, sink, name, seconds),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+        _, error = process.communicate()
+        if process.returncode == 0 or stop.is_set():
+            return True
+        detail = error.decode(errors="replace").strip().splitlines()
+        with self._lock:
+            self._state = {
+                "status": "failed",
+                "track": name,
+                "error": detail[-1] if detail else f"ffmpeg exited with {process.returncode}.",
+            }
+        return False
+
     def _run(
         self, queue: list[tuple[str, Path]], sink: str | None, loop: bool, stop: threading.Event,
         track: int = 0, seconds: float = 0.0,
@@ -227,26 +252,7 @@ class SpeakerPlayer:
         """Play ``queue`` from ``seconds`` into track ``track``; repeats start from the top."""
         while True:
             for name, path in queue[track:]:
-                with self._lock:
-                    if stop.is_set():
-                        return
-                    self._state["now_playing"] = name
-                    self._track_started = time.monotonic() - seconds
-                    process = self._process = subprocess.Popen(
-                        self._command(path, sink, name, seconds),
-                        stdin=subprocess.DEVNULL,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.PIPE,
-                    )
-                _, error = process.communicate()
-                if process.returncode != 0 and not stop.is_set():
-                    detail = error.decode(errors="replace").strip().splitlines()
-                    with self._lock:
-                        self._state = {
-                            "status": "failed",
-                            "track": name,
-                            "error": detail[-1] if detail else f"ffmpeg exited with {process.returncode}.",
-                        }
+                if not self._play_one(name, path, sink, seconds, stop):
                     return
                 seconds = 0.0
             track = 0

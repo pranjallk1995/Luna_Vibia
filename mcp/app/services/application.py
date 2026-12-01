@@ -428,18 +428,22 @@ class VisibleTrackService(TrackCollectionService):
             result["cover_url"] = self.tracks.set_cover(result["name"], cover)["cover_url"]
         needs_art = created or result.get("cover_url") in (None, self.cover_or_placeholder(None))
         if art and needs_art:
-            try:
-                covered = self.update_cover(result["name"], art)
-            except (VisiaUnavailableError, ValueError) as error:
-                result["cover_error"] = (
-                    f"The track is saved, but its cover art is not: {error} "
-                    f"Retry with update_track_cover for {result['name']}."
-                )
-            else:
-                result["cover_url"], result["cover_art"] = covered["cover_url"], covered["visia"]
+            self._apply_new_art(result, art)
         elif needs_art and not url:
             result["cover_hint"] = self.COVER_HINT.format(name=result["name"], title=self.song_title(result))
         return result
+
+    def _apply_new_art(self, result: dict[str, Any], art: dict[str, Any]) -> None:
+        """Store new cover art for an uploaded track, or say in the result how to retry."""
+        try:
+            covered = self.update_cover(result["name"], art)
+        except (VisiaUnavailableError, ValueError) as error:
+            result["cover_error"] = (
+                f"The track is saved, but its cover art is not: {error} "
+                f"Retry with update_track_cover for {result['name']}."
+            )
+        else:
+            result["cover_url"], result["cover_art"] = covered["cover_url"], covered["visia"]
 
     COVER_TAGS = ["cover art", "luna vibia"]
     COVER_HINT = (

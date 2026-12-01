@@ -125,10 +125,8 @@ class WindowsSpeakers:
         """The default output's volume (0-100), whether it is muted, and which output it is."""
         return self._with_output(self._run("volume"))
 
-    def set_volume(
-        self, percent: int | None = None, change: int | None = None, muted: bool | None = None
-    ) -> dict[str, Any]:
-        """Set the volume (``percent``) or move it (``change``, + louder), and/or mute it."""
+    @staticmethod
+    def _check_volume_request(percent: int | None, change: int | None, muted: bool | None) -> None:
         for label, value, low, high in (("percent", percent, 0, 100), ("change", change, -100, 100)):
             if value is not None and (isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high):
                 raise ValueError(f"{label} must be a whole number from {low} to {high}.")
@@ -138,6 +136,12 @@ class WindowsSpeakers:
             raise ValueError("muted must be true or false.")
         if percent is None and change is None and muted is None:
             raise ValueError("Send percent, change, or muted.")
+
+    def set_volume(
+        self, percent: int | None = None, change: int | None = None, muted: bool | None = None
+    ) -> dict[str, Any]:
+        """Set the volume (``percent``) or move it (``change``, + louder), and/or mute it."""
+        self._check_volume_request(percent, change, muted)
         with self._volume_lock:
             state = None
             if change is not None:
