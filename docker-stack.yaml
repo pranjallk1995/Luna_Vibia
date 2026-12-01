@@ -1,0 +1,120 @@
+# Luna Vibia as a Docker Swarm stack: what ./Luna_Sentia/luna.sh start deploys when Swarm is on.
+#
+# The page runs twice, a master (luna-vibia-ui) and a backup (luna-vibia-ui-backup): Sentia's proxy sends every
+# request to the master and falls over to the backup only while the master is down or being replaced, so
+# updating Vibia never shows an error page.
+# The backend (luna-vibia-mcp) runs once: it plays music on your speakers and listens to tracks on the GPU, which two at once would do twice. An update starts the new one first and
+# stops the old one when the new one is healthy (a few seconds of overlap), and rolls back if it never is.
+#
+# Ports are the proxy's (127.0.0.1:18504 for the page, 18004 for the MCP server): Swarm can only publish on
+# every interface, so the stack publishes none. docker-compose.yaml still serves ./luna.sh start --watch.
+# The GPU: Docker's default runtime is nvidia, and NVIDIA_VISIBLE_DEVICES asks it for the GPU, as gpus: all did;
+# a Swarm GPU resource would let only one service hold this machine's one GPU.
+
+x-update: &update
+  update_config:
+    order: start-first
+    failure_action: rollback
+    monitor: 30s
+  rollback_config:
+    order: start-first
+  restart_policy:
+    condition: any
+    delay: 5s
+
+x-ui: &ui
+  image: ghcr.io/pranjallk1995/luna-vibia-ui:${LUNA_IMAGE_TAG:-v2.1.3}
+  working_dir: /workspace/ui
+  environment:
+    LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+    LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+    LUNAVIBIA_ALLOWED_EMAILS: ${LUNAVIBIA_ALLOWED_EMAILS:-}
+    LUNAVIBIA_API_TOKEN: ${LUNAVIBIA_API_TOKEN:-lunavibia-dev-token-for-localhost-only}
+    LUNAVIBIA_API_URL: http://luna-vibia-mcp:8000
+    LUNAVISIA_API_URL: ${LUNAVISIA_API_URL:-http://luna-visia-mcp:8000}
+    TRACK_DIR: /data/tracks
+  volumes:
+    - track_data:/data/tracks:ro
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/health', timeout=2)"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 10s
+
+services:
+  mcp:
+    image: ghcr.io/pranjallk1995/luna-vibia-mcp:${LUNA_IMAGE_TAG:-v2.1.3}
+    working_dir: /workspace/mcp
+    environment:
+      CAPTION_MODEL: ${CAPTION_MODEL:-huihui_ai/qwen3-vl-abliterated:8b-instruct}
+      CLAP_DEVICE: ${CLAP_DEVICE:-auto}
+      DATABASE_URL: postgresql://lunavibia:${POSTGRES_PASSWORD:-lunavibia-dev}@luna-sentia-db:5432/lunavibia
+      LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+      LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+      LUNAVIBIA_API_TOKEN: ${LUNAVIBIA_API_TOKEN:-lunavibia-dev-token-for-localhost-only}
+      LUNAVIBIA_PLACEHOLDER_COVER_ID: ${LUNAVIBIA_PLACEHOLDER_COVER_ID:-}
+      LUNAVIBIA_PUBLIC_BASE_URL: ${LUNAVIBIA_PUBLIC_BASE_URL}
+      LUNAVIBIA_SPEAKER_HELPER_URL: ${LUNAVIBIA_SPEAKER_HELPER_URL:-}
+      LUNAVIBIA_STARTER_PACK_URL: ${LUNAVIBIA_STARTER_PACK_URL-https://github.com/pranjallk1995/Luna_Vibia/releases/download/starter-pack-v1/luna-vibia-starter-pack.zip}
+      LUNAVISIA_API_URL: ${LUNAVISIA_API_URL:-http://luna-visia-mcp:8000}
+      LUNAVISIA_COMPANION_TOKEN: ${LUNAVISIA_COMPANION_TOKEN:-lunavisia-companion-dev-token-for-localhost-only}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-http://localhost:18004}
+      OLLAMA_URL: ${OLLAMA_URL:-http://luna-sentia-ollama:11434}
+      PULSE_SERVER: unix:/run/pulse/native
+      TRACK_DIR: /data/tracks
+      UI_PUBLIC_URL: ${UI_PUBLIC_URL:-http://localhost:18504}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - track_data:/data/tracks
+      - download_data:/data/downloads
+      - ${PULSE_SOCKET:-/mnt/wslg/PulseServer}:/run/pulse/native
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      sentia_network:
+        aliases: [luna-vibia-mcp]
+    deploy:
+      replicas: 1
+      <<: *update
+
+  # The master: every request goes here while it is healthy.
+  ui:
+    <<: *ui
+    networks:
+      sentia_network:
+        aliases: [luna-vibia-ui]
+    deploy:
+      replicas: 1
+      <<: *update
+
+  # The backup: the same page, serving only while the master is down or being replaced.
+  ui-backup:
+    <<: *ui
+    networks:
+      sentia_network:
+        aliases: [luna-vibia-ui-backup]
+    deploy:
+      replicas: 1
+      <<: *update
+
+networks:
+  sentia_network:
+    external: true
+    name: luna_sentia_network
+
+# The volumes Compose made, with their data: the stack uses them as they are.
+volumes:
+  download_data:
+    external: true
+    name: luna_vibia_download_data
+  track_data:
+    external: true
+    name: luna_vibia_track_data
