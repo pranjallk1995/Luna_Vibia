@@ -24,6 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+AUDIO_REPAIR_PATH = "/audio/repair"
+DEFAULT_SPEAKER_PATH = "/speakers/default"
 SCRIPT = Path(__file__).resolve().with_name("windows_audio.ps1")
 REPAIR_SCRIPT = Path(__file__).resolve().with_name("repair_audio.sh")
 REPAIR_TIMEOUT_SECONDS = 240
@@ -181,7 +183,10 @@ class AudioRepair:
                 return {"state": "not_run", "log": []}
             code = self._process.poll()
             lines = Path(f"/proc/self/fd/{self._log.fileno()}").read_text(errors="replace").splitlines()
-        state = "running" if code is None else "finished" if code == 0 else "failed"
+        if code is None:
+            state = "running"
+        else:
+            state = "finished" if code == 0 else "failed"
         return {"state": state, "log": lines[-REPAIR_LOG_LINES:]}
 
 
@@ -221,13 +226,13 @@ class SpeakerHandler(BaseHTTPRequestHandler):
         elif self.path == "/speakers":
             if self._authorized():
                 self._handle(lambda: {"speakers": self.speakers.list()})
-        elif self.path == "/speakers/default":
+        elif self.path == DEFAULT_SPEAKER_PATH:
             if self._authorized():
                 self._handle(self.speakers.default)
         elif self.path == "/speakers/volume":
             if self._authorized():
                 self._handle(self.speakers.volume)
-        elif self.path == "/audio/repair":
+        elif self.path == AUDIO_REPAIR_PATH:
             if self._authorized():
                 self._handle(self.repair.status)
         else:
@@ -245,18 +250,18 @@ class SpeakerHandler(BaseHTTPRequestHandler):
         return body
 
     def do_POST(self) -> None:
-        if self.path not in ("/speakers/default", "/speakers/volume", "/audio/repair"):
+        if self.path not in (DEFAULT_SPEAKER_PATH, "/speakers/volume", AUDIO_REPAIR_PATH):
             self._send(404, {"detail": "Not found."})
             return
         if not self._authorized():
             return
-        if self.path == "/audio/repair":
+        if self.path == AUDIO_REPAIR_PATH:
             self._handle(self.repair.start)
             return
         body = self._body()
         if body is None:
             return
-        if self.path == "/speakers/default":
+        if self.path == DEFAULT_SPEAKER_PATH:
             self._handle(lambda: self.speakers.select(str(body.get("id", ""))))
         else:
             self._handle(lambda: self.speakers.set_volume(body.get("percent"), body.get("change"), body.get("muted")))

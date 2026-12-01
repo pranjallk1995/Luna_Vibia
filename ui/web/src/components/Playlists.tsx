@@ -33,6 +33,7 @@ import { BrowserVolume, useSharedVolume } from "../volume";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
 
@@ -157,7 +158,7 @@ function AddTracksDialog({
         aria-label="Search tracks to add"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        autoFocus
+        ref={focusOnMount}
       />
       <ul className="lv-pick-list">
         {options.map((track) => (
@@ -201,7 +202,7 @@ function RenameForm({ name, onDone }: { name: string; onDone: (renamed?: string)
   };
   return (
     <form className="lv-playlist-rename" onSubmit={submit}>
-      <input className="lv-input" aria-label="Playlist name" value={draft} maxLength={100} autoFocus onChange={(event) => setDraft(event.target.value)} />
+      <input className="lv-input" aria-label="Playlist name" value={draft} maxLength={100} ref={focusOnMount} onChange={(event) => setDraft(event.target.value)} />
       <button className="lv-button lv-button-primary" type="submit" disabled={update.isPending}>
         Save
       </button>

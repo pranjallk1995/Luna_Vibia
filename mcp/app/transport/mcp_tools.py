@@ -3,7 +3,7 @@
 import logging
 import re
 from collections.abc import Callable
-from typing import Annotated, Any, Literal, TypeVar
+from typing import Annotated, Any, Literal
 
 import anyio
 from mcp.server.fastmcp import FastMCP
@@ -14,7 +14,6 @@ from app.integrations.remote import TrackSourceResolver
 from app.services.application import VibiaService
 from app.transport.luna_mcp import LunaMCP
 
-Result = TypeVar("Result")
 
 # ChatGPT passes attachments to parameters listed here as {download_url, file_id}.
 FILE_PARAMS_META = {"openai/fileParams": ["file"]}
@@ -178,7 +177,7 @@ def log_tool_failure(tool: str, subject: str, source: dict[str, Any], error: Exc
     logger.warning("%s failed for %r (given: %s): %s: %s", tool, subject, given, type(error).__name__, message)
 
 
-async def offload(function: Callable[..., Result], *args: Any) -> Result:
+async def offload[Result](function: Callable[..., Result], *args: Any) -> Result:
     """Run slow, blocking work (audio analysis, archives) off the event loop.
 
     FastMCP calls synchronous tools on the event loop, so a blocking tool would

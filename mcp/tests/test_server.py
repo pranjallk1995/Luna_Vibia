@@ -60,7 +60,17 @@ def wav_payload_color(color="red", size=None):
     return wav_payload(pitch)
 
 
-class ServerTestCase(unittest.TestCase):
+class ServerTestCaseHelpers:
+    """Helpers the test cases below share."""
+
+    def resolver(self) -> TrackSourceResolver:
+        return TrackSourceResolver(self.service.visible.decoder, 1024 * 1024, 3)
+
+    def client(self) -> TestClient:
+        return TestClient(self.server.streamable_http_app())
+
+
+class ServerTestCase(ServerTestCaseHelpers, unittest.TestCase):
     """Register the real adapters over an in-memory service graph."""
 
     def setUp(self) -> None:
@@ -107,15 +117,9 @@ class ServerTestCase(unittest.TestCase):
         self.temp.cleanup()
         self.downloads_temp.cleanup()
 
-    def resolver(self) -> TrackSourceResolver:
-        return TrackSourceResolver(self.service.visible.decoder, 1024 * 1024, 3)
-
     def call(self, tool_name: str, arguments: dict):
         tool = self.server._tool_manager.get_tool(tool_name)
         return asyncio.run(tool.run(arguments))
-
-    def client(self) -> TestClient:
-        return TestClient(self.server.streamable_http_app())
 
 
 class MCPToolTests(ServerTestCase):
@@ -949,7 +953,6 @@ class PlaybackToolTests(ServerTestCase):
         self.assertIn("Stone Spinx Pro", status["note"])
         with self.client() as client:
             self.assertEqual(client.get("/api/playback").json()["speaker"], spinx)
-
 
     def test_switching_speaker_resumes_the_track_where_it_was(self) -> None:
         lounge, desk = Speaker("lounge", "Lounge", True), Speaker("desk", "Desk", False)

@@ -32,6 +32,9 @@ from app.integrations.clap import ClapEncoder, IdleClapEncoder
 from app.integrations.speakers import OwnerSpeakers, Speaker, SpeakerPlayer
 from app.integrations.visia import VisiaImageCatalog, VisiaUnavailableError
 
+NAMES_NOT_STRINGS = "Every track name must be a string."
+NO_TRACK_NAMES = "Provide at least one track name."
+
 
 # The compact view of a track returned to LLM clients when listing or searching.
 SUMMARY_FIELDS = (
@@ -44,7 +47,7 @@ def summarize(row: Row, fields: tuple[str, ...] = SUMMARY_FIELDS) -> Row:
     return {key: row[key] for key in fields if key in row}
 
 
-def page(items: list[Row], total: int, limit: int, offset: int) -> dict[str, Any]:
+def page(items: list[Row], total: int, offset: int) -> dict[str, Any]:
     """Wrap one page of results with the offset of the next page, if any."""
     next_offset = offset + len(items)
     return {
@@ -307,7 +310,7 @@ class TrackCollectionService:
 
     def remove_many(self, names: list[str]) -> dict[str, Any]:
         """Delete many tracks in this collection, reporting each failure instead of stopping."""
-        clean_names = unique_names(names, "Provide at least one track name.")
+        clean_names = unique_names(names, NO_TRACK_NAMES)
         return self._apply_batch(
             [(name, lambda name=name: self.remove(name)["removed_name"]) for name in clean_names],
             "removed",
@@ -319,7 +322,7 @@ class VisibleTrackService(TrackCollectionService):
 
     HIDDEN = False
     WRONG_COLLECTION_MESSAGE = "Hidden tracks require authentication."
-    RENAME_STEM_PATTERN = re.compile(r"[A-Za-z0-9_]+")
+    RENAME_STEM_PATTERN = re.compile(r"\w+", re.ASCII)
 
     def __init__(
         self,
@@ -539,16 +542,15 @@ class VisibleTrackService(TrackCollectionService):
             rows = self.list()
             limit, offset = min(max(limit, 1), max_limit), max(offset, 0)
             selected = rows[offset : offset + limit]
-            return page([self._describe(row, detail) for row in selected], len(rows), limit, offset)
+            return page([self._describe(row, detail) for row in selected], len(rows), offset)
         if any(not isinstance(name, str) for name in names):
-            raise ValueError("Every track name must be a string.")
-        clean_names = unique_names(names, "Provide at least one track name.")
+            raise ValueError(NAMES_NOT_STRINGS)
+        clean_names = unique_names(names, NO_TRACK_NAMES)
         if len(clean_names) > max_limit:
             raise ValueError(f"Request metadata for at most {max_limit} tracks at a time.")
         rows = [self.tracks.get(name, hidden=False) for name in clean_names]
         result = page(
             [self._describe(row, detail) for row in rows if row is not None],
-            len(clean_names),
             len(clean_names),
             0,
         )
@@ -645,7 +647,7 @@ class VisibleTrackService(TrackCollectionService):
             entries.append(entry)
         limit, offset = min(max(limit, 1), max_limit), max(offset, 0)
         counts = Counter(entry["cover"] for entry in entries)
-        result = page(entries[offset : offset + limit], len(entries), limit, offset)
+        result = page(entries[offset : offset + limit], len(entries), offset)
         return {**result, "cover_counts": dict(counts)}
 
     def stats(self, top_tags: int = 10) -> dict[str, Any]:
@@ -713,7 +715,7 @@ class VisibleTrackService(TrackCollectionService):
         """Return one page of compact track summaries, newest first."""
         rows = self.list()
         limit, offset = min(max(limit, 1), max_limit), max(offset, 0)
-        return page([summarize(row) for row in rows[offset : offset + limit]], len(rows), limit, offset)
+        return page([summarize(row) for row in rows[offset : offset + limit]], len(rows), offset)
 
     def set_favorite(self, names: list[str], favorite: bool) -> dict[str, Any]:
         """Add visible tracks to Favorites or remove them."""
@@ -749,8 +751,8 @@ class VisibleTrackService(TrackCollectionService):
         max_tracks = max_tracks or self.max_fetch_tracks
         max_bytes = max_bytes or self.max_fetch_bytes
         if isinstance(names, list) and any(not isinstance(name, str) for name in names):
-            raise ValueError("Every track name must be a string.")
-        clean_names = unique_names(names, "Provide at least one track name.")
+            raise ValueError(NAMES_NOT_STRINGS)
+        clean_names = unique_names(names, NO_TRACK_NAMES)
         if len(clean_names) > max_tracks:
             raise ValueError(f"Fetch at most {max_tracks} tracks at a time.")
         paths = [self.path(name) for name in clean_names]
@@ -1061,8 +1063,8 @@ class PlaybackService:
     def play(self, names: list[str], speaker: str | None = None, loop: bool = False) -> dict[str, Any]:
         tenancy.require_owner("Playing on the speakers")
         if isinstance(names, list) and any(not isinstance(name, str) for name in names):
-            raise ValueError("Every track name must be a string.")
-        clean_names = unique_names(names, "Provide at least one track name.")
+            raise ValueError(NAMES_NOT_STRINGS)
+        clean_names = unique_names(names, NO_TRACK_NAMES)
         if len(clean_names) > self.max_tracks:
             raise ValueError(f"Play at most {self.max_tracks} tracks at a time.")
         queue = [(name, self.visible.path(name)) for name in clean_names]

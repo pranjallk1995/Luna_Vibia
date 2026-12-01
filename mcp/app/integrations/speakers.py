@@ -114,7 +114,7 @@ class SpeakerPlayer:
 
     CLIENT_NAME = "Luna Vibia"
     # ffmpeg -sinks lists one output per line: "* name [description] (none)", "*" marking the default.
-    SINK_LINE = re.compile(r"^\s*(?P<default>\*)?\s*(?P<name>\S+) \[(?P<description>.*)\](?: \([^)]*\))?\s*$")
+    SINK_LINE = re.compile(r"\s*(?:(?P<default>\*)\s*)?(?P<name>\S+) \[(?P<description>.*)\](?: \([^)]*\))?\s*")
     UNREACHABLE_MESSAGE = (
         "No speakers are reachable: the host's sound server is not running or its socket is "
         "not mounted. Set PULSE_SOCKET in .env and restart Vibia."
@@ -135,7 +135,7 @@ class SpeakerPlayer:
     def parse_sinks(cls, output: str) -> list[Speaker]:
         speakers = []
         for line in output.splitlines():
-            match = cls.SINK_LINE.match(line)
+            match = cls.SINK_LINE.fullmatch(line)
             if match:
                 speakers.append(Speaker(match["name"], match["description"], bool(match["default"])))
         return speakers

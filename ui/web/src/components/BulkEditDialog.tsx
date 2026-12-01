@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import type { TrackRecord, NamedMetadataChange, Settings } from "../api";
 import { bulkChanges, itemCount, messageOf, parsedTags, tagCounts, tagSlot, type CaptionEdit } from "../lib";
 import { Dialog } from "./Dialog";
+import { focusOnMount } from "../focus";
 
 type CaptionMode = CaptionEdit["mode"];
 
@@ -61,7 +62,7 @@ export function BulkEditDialog({ tracks, settings, run, onClose }: Props) {
           <span>Add tags, separated by commas</span>
           <input
             className="lv-input"
-            autoFocus
+            ref={focusOnMount}
             placeholder="holiday, 2026"
             value={addText}
             onChange={(event) => setAddText(event.target.value)}

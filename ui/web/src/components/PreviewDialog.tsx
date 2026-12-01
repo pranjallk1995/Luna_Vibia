@@ -10,6 +10,7 @@ import { AddCover } from "./AddCover";
 import { useModal } from "./Dialog";
 import type { CardAction } from "./TrackCard";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 type EditableProps = {
   label: string;
@@ -58,7 +59,7 @@ function EditableText({ label, value, shown, maxLength, placeholder, save }: Edi
         <input
           className="lv-input"
           aria-label={label}
-          autoFocus
+          ref={focusOnMount}
           value={draft}
           maxLength={maxLength}
           placeholder={placeholder}
@@ -141,7 +142,7 @@ function TagEditor({ track, maxTags, actions }: TagsProps) {
           <input
             className="lv-input"
             aria-label="New tag"
-            autoFocus
+            ref={focusOnMount}
             placeholder="Tag name"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -209,7 +210,7 @@ function CoverEditor({ track, actions, settings }: { track: TrackRecord; actions
   return (
     <form className="lv-cover-form" onSubmit={save}>
       <p className="lv-caption">Paste a Luna Visia image link (…/api/public/images/&lt;id&gt;), or clear it.</p>
-      <input className="lv-input" aria-label="Visia image URL" autoFocus value={url} onChange={(event) => setUrl(event.target.value)} />
+      <input className="lv-input" aria-label="Visia image URL" ref={focusOnMount} value={url} onChange={(event) => setUrl(event.target.value)} />
       {error && <p className="lv-alert lv-alert-error">{error}</p>}
       <button className="lv-button" type="submit">
         Save cover
@@ -299,6 +300,7 @@ export function PreviewDialog({ track, position, total, next, section, settings,
       <div className="lv-viewer-body">
         <div
           className="lv-stage"
+          role="presentation"
           onClick={(event) => {
             if (event.target === event.currentTarget) onClose();
           }}

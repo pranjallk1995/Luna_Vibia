@@ -18,6 +18,8 @@ from app.core.models import MetadataChange
 from app.services.application import VibiaService
 from app.services.uploads import UploadLinkNotFound
 
+PLAYLIST_PATH = "/api/playlists/{name}"
+
 
 async def answer(handler, request):
     """A route's answer: a plain handler runs on the event loop as it is, a coroutine handler is awaited."""
@@ -404,9 +406,9 @@ class VibiaHTTPRoutes:
 
         self.route("GET", "/api/playlists", playlists)
         self.route("POST", "/api/playlists", create, 201)
-        self.route("GET", "/api/playlists/{name}", playlist)
-        self.route("POST", "/api/playlists/{name}", update)
-        self.route("DELETE", "/api/playlists/{name}", delete)
+        self.route("GET", PLAYLIST_PATH, playlist)
+        self.route("POST", PLAYLIST_PATH, update)
+        self.route("DELETE", PLAYLIST_PATH, delete)
         self.route("POST", "/api/playlists/{name}/add", add)
         self.route("POST", "/api/playlists/{name}/remove", remove)
         self.route("POST", "/api/playlists/{name}/order", order)
