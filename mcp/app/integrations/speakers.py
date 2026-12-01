@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import subprocess
 import threading
 import time
@@ -114,7 +113,6 @@ class SpeakerPlayer:
 
     CLIENT_NAME = "Luna Vibia"
     # ffmpeg -sinks lists one output per line: "* name [description] (none)", "*" marking the default.
-    SINK_LINE = re.compile(r"\s*(?:(?P<default>\*)\s*)?(?P<name>\S+) \[(?P<description>.*)\](?: \([^)]*\))?\s*")
     UNREACHABLE_MESSAGE = (
         "No speakers are reachable: the host's sound server is not running or its socket is "
         "not mounted. Set PULSE_SOCKET in .env and restart Vibia."
@@ -135,10 +133,24 @@ class SpeakerPlayer:
     def parse_sinks(cls, output: str) -> list[Speaker]:
         speakers = []
         for line in output.splitlines():
-            match = cls.SINK_LINE.fullmatch(line)
-            if match:
-                speakers.append(Speaker(match["name"], match["description"], bool(match["default"])))
+            speaker = cls.sink(line)
+            if speaker:
+                speakers.append(speaker)
         return speakers
+
+    @staticmethod
+    def sink(line: str) -> Speaker | None:
+        """One line of ``ffmpeg -sinks``: "* name [description] (none)", "*" marking the default."""
+        text = line.strip()
+        default = text.startswith("*")
+        name, bracket, rest = text.removeprefix("*").lstrip().partition(" [")
+        end = rest.rfind("]")
+        tail = rest[end + 1:].strip()
+        if not bracket or end < 0 or not name or any(c.isspace() for c in name):
+            return None
+        if tail and not (tail.startswith("(") and tail.endswith(")")):
+            return None
+        return Speaker(name, rest[:end], default)
 
     def speakers(self) -> list[Speaker]:
         """Return the host's audio outputs, rejecting an unreachable sound server."""
