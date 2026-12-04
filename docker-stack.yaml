@@ -23,7 +23,7 @@ x-update: &update
     delay: 5s
 
 x-ui: &ui
-  image: ghcr.io/pranjallk1995/luna-vibia-ui:${LUNA_IMAGE_TAG:-v2.1.5}
+  image: ghcr.io/pranjallk1995/luna-vibia-ui:${LUNA_IMAGE_TAG:-v2.2.0}
   working_dir: /workspace/ui
   environment:
     LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
@@ -44,7 +44,7 @@ x-ui: &ui
 
 services:
   mcp:
-    image: ghcr.io/pranjallk1995/luna-vibia-mcp:${LUNA_IMAGE_TAG:-v2.1.5}
+    image: ghcr.io/pranjallk1995/luna-vibia-mcp:${LUNA_IMAGE_TAG:-v2.2.0}
     working_dir: /workspace/mcp
     environment:
       CAPTION_MODEL: ${CAPTION_MODEL:-huihui_ai/qwen3-vl-abliterated:8b-instruct}
