@@ -1822,3 +1822,6 @@ html:has(.lv-bulk) .lv-toasts {
     bottom: calc(4.6rem + env(safe-area-inset-bottom));
   }
 }
+
+.lv-draw-form { padding-top: 0.85rem; border-top: 1px solid var(--lv-border); }
+.lv-draw-note { margin: 0; color: var(--lv-muted); font-size: var(--luna-text-small); }

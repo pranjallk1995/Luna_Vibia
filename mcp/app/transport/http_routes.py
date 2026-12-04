@@ -229,6 +229,20 @@ class VibiaHTTPRoutes:
                 ),
             }
 
+        async def draw_cover(request: Request):
+            """The UI's "Draw it": Luna Sentia's image model draws the cover in the background, then it is stored."""
+            payload = await self.payload(request)
+            details = payload.get("details") or ""
+            if not isinstance(details, str):
+                raise ValueError("details must be text.")
+            return await anyio.to_thread.run_sync(visible.draw_cover, self.name(request), details)
+
+        async def drawing_availability(request: Request):
+            return await anyio.to_thread.run_sync(visible.drawing_availability)
+
+        def drawing(request: Request):
+            return visible.drawing(request.path_params["drawing_id"])
+
         def delete(request: Request):
             return visible.remove(self.name(request))
 
@@ -261,6 +275,9 @@ class VibiaHTTPRoutes:
         self.route("POST", "/api/tracks/{name}/metadata", update_metadata)
         self.route("POST", "/api/tracks/{name}/cover", set_cover)
         self.route("POST", "/api/tracks/{name}/cover-image", store_cover)
+        self.route("POST", "/api/tracks/{name}/cover-drawing", draw_cover)
+        self.route("GET", "/api/cover-drawings", drawing_availability)
+        self.route("GET", "/api/cover-drawings/{drawing_id}", drawing)
 
     def _register_downloads(self) -> None:
         downloads = self.service.downloads

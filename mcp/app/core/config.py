@@ -140,6 +140,8 @@ class AppConfig:
     )
     # Public HTTPS origin of this MCP server, used for icon URLs ("" = embedded icons only).
     mcp_public_url: str = ""
+    # Luna Sentia's image model, which draws cover art on this machine ("" = off).
+    imagegen_url: str = "http://luna-sentia-imagegen:8000"
     # The WSL host's Windows speaker helper ("" = list the PulseAudio sinks directly).
     speaker_helper_url: str = ""
     # Where CLAP runs: auto uses a CUDA GPU when present.
@@ -208,7 +210,13 @@ class AppConfig:
             starter_pack_url and urlparse(starter_pack_url).scheme not in {"http", "https"},
             "LUNAVIBIA_STARTER_PACK_URL must be an HTTP(S) URL, or blank.",
         )
+        imagegen_url = os.getenv("SENTIA_IMAGEGEN_URL", cls.imagegen_url).strip().rstrip("/")
+        refuse(
+            imagegen_url and urlparse(imagegen_url).scheme not in {"http", "https"},
+            "SENTIA_IMAGEGEN_URL must be an HTTP(S) URL, or blank to turn local pictures off.",
+        )
         return cls(
+            imagegen_url=imagegen_url,
             starter_pack_url=starter_pack_url,
             clap_device=clap_device,
             speaker_helper_url=speaker_helper_url,

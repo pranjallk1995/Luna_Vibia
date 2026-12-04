@@ -32,6 +32,8 @@ SERVER_INSTRUCTIONS = (
     "Pass the art to update_track_cover, which stores it in Luna Visia and sets it "
     "as the cover. If your turn ends before the cover is set, finish it with "
     "update_track_cover on the user's next message, without uploading the track again. "
+    "If you cannot generate images, call draw_track_cover instead: Luna's own image model "
+    "draws the cover on this machine. "
     "Art you already have can go in the upload itself, as cover_file, cover_url, or "
     "cover_content_base64."
 )
@@ -762,6 +764,27 @@ class VibiaMCPTools:
             except Exception as error:
                 log_tool_failure("update_track_cover", name, source, error)
                 raise
+
+        @server.tool()
+        async def draw_track_cover(name: str, details: str = "") -> dict[str, Any]:
+            """Have Luna's own image model (on Luna Sentia, this machine's GPU) draw a track's cover art.
+
+            Use it when the user asks for a cover drawn locally, or when a track needs
+            cover art and you cannot generate images yourself. The cover shows the
+            song's title and fits its caption and tags; details optionally adds what
+            it should show ("a rainy neon street"). It draws in the background, in one
+            to four minutes; once drawn it is stored in Luna Visia and set as the
+            cover, as update_track_cover does. Tell the user it is being drawn;
+            get_track_cover_drawing says how it is going. Asking again while one is
+            drawing returns that drawing.
+            """
+            return await offload(visible.draw_cover, name, details)
+
+        @server.tool()
+        def get_track_cover_drawing(drawing_id: str) -> dict[str, Any]:
+            """How a draw_track_cover drawing is going: queued, reading, drawing, storing,
+            done (with the track under result) or failed (with error)."""
+            return visible.drawing(drawing_id)
 
         @server.tool()
         async def set_track_covers(covers: CoverRequests) -> dict[str, Any]:

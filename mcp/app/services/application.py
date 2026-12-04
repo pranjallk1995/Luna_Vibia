@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import random
 import re
@@ -28,6 +29,7 @@ from app.data.storage import TrackStorage
 from app.services.uploads import UploadLinkStore
 from app.integrations.audio import AudioProbe, MusicFeatures
 from app.integrations.captioning import OllamaCaptioner
+from app.integrations.local_images import LocalDrawings, LocalImageModel
 from app.integrations.clap import ClapEncoder, IdleClapEncoder
 from app.integrations.speakers import OwnerSpeakers, Speaker, SpeakerPlayer
 from app.integrations.visia import VisiaImageCatalog, VisiaUnavailableError
@@ -336,11 +338,13 @@ class VisibleTrackService(TrackCollectionService):
         max_fetch_tracks: int,
         max_fetch_bytes: int,
         showcase: ShowcaseSorter | None = None,
+        drawings: LocalDrawings | None = None,
     ) -> None:
         super().__init__(storage, tracks, rules, inspector, showcase)
         self.decoder = decoder
         self.indexer = indexer
         self.covers = covers
+        self.drawings = drawings or LocalDrawings(LocalImageModel(""))
         self.max_fetch_tracks = max_fetch_tracks
         self.max_fetch_bytes = max_fetch_bytes
 
@@ -450,10 +454,53 @@ class VisibleTrackService(TrackCollectionService):
         "{name} is saved but has no cover art yet. Tell the user it is saved, then generate "
         "cover art that fits its mood and genre with the song's title, {title!r}, written "
         "clearly on it (landscape, 3:2 aspect ratio, 4.5 x 3) and pass it to "
-        "update_track_cover; it is stored in Luna Visia and set as the cover. If your turn "
+        "update_track_cover; it is stored in Luna Visia and set as the cover. If you cannot "
+        "generate images, call draw_track_cover: Luna's own image model draws it. If your turn "
         "ends before that, finish it with update_track_cover on the user's next message, "
         "without uploading the track again."
     )
+
+    # Covers are 3:2, like the cards.
+    DRAWING_ASPECT = 1.5
+    DETAILS_MAX_LENGTH = 300
+
+    def cover_prompt(self, track: Row, details: str = "") -> str:
+        title = self.song_title(track)
+        artist = (track.get("artist") or "").strip()
+        song = f'the song "{title}"' + (f" by {artist}" if artist else "")
+        mood = (track.get("caption") or "").strip()
+        tags = ", ".join(track.get("tags") or [])
+        about = " ".join(part for part in (
+            f"The music: {mood}" if mood else "",
+            f"Its feel: {tags}." if tags else "",
+            f"Also: {details.strip()}." if details.strip() else "",
+        ) if part)
+        return (
+            f"Cover art for {song}, an evocative scene that fits its mood and genre. {about} "
+            f'The title "{title}" is written once, clearly and spelled exactly, in large elegant lettering. '
+            "Landscape 3:2. No other text, no logos, no watermark, no likeness of a real person."
+        )
+
+    def drawing_availability(self) -> dict[str, Any]:
+        return self.drawings.availability()
+
+    def draw_cover(self, name: str, details: str = "") -> dict[str, Any]:
+        """Have Luna Sentia's image model draw a track's cover in the background; once drawn it is stored in
+        Luna Visia and set, as update_cover does. Returns the drawing, whose status says how it is going."""
+        track = self.get(name)
+        if len(details) > self.DETAILS_MAX_LENGTH:
+            raise ValueError(f"Describe the cover in at most {self.DETAILS_MAX_LENGTH} characters.")
+
+        def keep(picture: bytes) -> dict[str, Any]:
+            return self.update_cover(track["name"], {"content_base64": base64.b64encode(picture).decode("ascii")})
+
+        return self.drawings.start(track["name"], self.cover_prompt(track, details), keep, self.DRAWING_ASPECT)
+
+    def drawing(self, drawing_id: str) -> dict[str, Any]:
+        found = self.drawings.get(drawing_id)
+        if found is None:
+            raise FileNotFoundError("No such drawing; it may have finished a while ago.")
+        return found
 
     def update_cover(self, name: str, source: dict[str, Any]) -> Row:
         """Set a track's cover from a Luna Visia public_url, or from a new image stored there first.
@@ -1409,6 +1456,7 @@ class VibiaService:
             config.max_fetch_tracks,
             config.max_fetch_bytes,
             showcase,
+            LocalDrawings(LocalImageModel(config.imagegen_url)),
         )
         search = SearchService(tracks, rules, encoder, config.search_limit_max)
         playback = PlaybackService(visible, player or SpeakerPlayer(), config.max_play_tracks)

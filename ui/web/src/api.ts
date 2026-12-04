@@ -61,6 +61,16 @@ export type Playback = {
 
 const segment = encodeURIComponent;
 
+export type DrawingAvailability = { available: boolean; reason: string };
+export type Drawing = { id: string; subject: string; status: string; error: string; seconds: number };
+
+/** Luna Sentia's image model draws a track's cover in the background; these follow it. */
+export const drawings = {
+  availability: () => request<DrawingAvailability>("/api/cover-drawings"),
+  start: (name: string, details: string) => post<Drawing>(`/api/tracks/${segment(name)}/cover-drawing`, { details }),
+  get: (id: string) => request<Drawing>(`/api/cover-drawings/${id}`),
+};
+
 export function coverUrl(track: TrackRecord, size: "card" | "large") {
   const cover = track.cover_url ? `&cover=${segment(track.cover_url)}` : "";
   // Browsers keep covers for a year, so a new shape needs a new URL: change `shape` with COVER_SIZES.
