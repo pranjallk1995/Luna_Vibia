@@ -56,7 +56,7 @@ services:
       LUNAVIBIA_PLACEHOLDER_COVER_ID: ${LUNAVIBIA_PLACEHOLDER_COVER_ID:-}
       LUNAVIBIA_PUBLIC_BASE_URL: ${LUNAVIBIA_PUBLIC_BASE_URL}
       LUNAVIBIA_SPEAKER_HELPER_URL: ${LUNAVIBIA_SPEAKER_HELPER_URL:-}
-      LUNAVIBIA_STARTER_PACK_URL: ${LUNAVIBIA_STARTER_PACK_URL-https://github.com/pranjallk1995/Luna_Vibia/releases/download/starter-pack-v1/luna-vibia-starter-pack.zip}
+      LUNAVIBIA_STARTER_PACK_URL: ${LUNAVIBIA_STARTER_PACK_URL-https://github.com/pranjallk1995/Luna_Vibia/releases/download/starter-pack-v2/luna-vibia-starter-pack.zip}
       LUNAVISIA_API_URL: ${LUNAVISIA_API_URL:-http://luna-visia-mcp:8000}
       LUNAVISIA_COMPANION_TOKEN: ${LUNAVISIA_COMPANION_TOKEN:-lunavisia-companion-dev-token-for-localhost-only}
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-http://localhost:18004}
