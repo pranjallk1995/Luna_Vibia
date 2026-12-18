@@ -1,11 +1,11 @@
-import { Check, Download, Eye, EyeOff, Heart, MoreVertical, Trash2 } from "lucide-react";
+import { Check, Download, Eye, EyeOff, Heart, MoreVertical, Play, Trash2 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 
 import { coverUrl, downloadUrl, type Settings, type TrackActions, type TrackRecord, type Section } from "../api";
 import { AddCover, needsCover } from "./AddCover";
 import { displayName, durationLabel, readableName, sizeLabel, visibleTags } from "../lib";
 
-export type CardAction = "open" | "favorite" | "delete" | "hide" | "restore";
+export type CardAction = "open" | "play" | "favorite" | "delete" | "hide" | "restore";
 
 const TAGS_SHOWN = { grid: 3, list: 8 };
 
@@ -116,6 +116,11 @@ function TrackCardBase({ track, section, layout, onAction, selecting, selected, 
         >
           <img src={coverUrl(track, "card")} alt="" width={420} height={280} loading="lazy" decoding="async" />
         </button>
+        {!selecting && section !== "hidden" && (
+          <button className="lv-card-play" type="button" aria-label={`Play ${name}`} title="Play" onClick={() => onAction("play", track)}>
+            <Play size={22} fill="currentColor" />
+          </button>
+        )}
         {selecting && <span className="lv-check">{selected && <Check size={15} strokeWidth={3} />}</span>}
         {!selecting && section !== "hidden" && actions && settings && needsCover(track) && (
           <AddCover track={track} actions={actions} settings={settings} className="lv-add-cover" label="Add cover" />

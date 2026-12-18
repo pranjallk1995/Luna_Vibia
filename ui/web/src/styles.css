@@ -385,6 +385,43 @@ a {
   color: #fda4af;
 }
 
+/* The play button sits in the middle of the cover and appears on hover. */
+.lv-card-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0 0 0 0.2rem;
+  border: 1px solid var(--lv-strong);
+  border-radius: 50%;
+  background: rgba(17, 17, 17, 0.8);
+  color: #f8fafc;
+  cursor: pointer;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.92);
+  transition: opacity 120ms ease, transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.lv-card-play:hover {
+  border-color: #f8fafc;
+  background: rgba(17, 17, 17, 0.95);
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
+.lv-thumbnail:hover .lv-card-play,
+.lv-card-play:focus-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.lv-thumbnail:hover .lv-card-play:hover {
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
 .lv-card-details {
   min-width: 0;
 }

@@ -29,6 +29,7 @@ import { Pager } from "./Pager";
 import { PreviewDialog } from "./PreviewDialog";
 import { SearchBox } from "./SearchBox";
 import { useToast } from "./Toasts";
+import { useNowPlaying } from "../nowPlaying";
 import { SORTS, rememberSort, rememberedSort, sortItems } from "../sorting";
 
 const COPY: Record<Section, { label: string; noMatch: string }> = {
@@ -79,10 +80,20 @@ export function Gallery({ section, layout, settings }: Props) {
     return () => clearTimeout(handle);
   }, [filtered, current, settings.tracks_per_page]);
 
+  // Refs keep onAction and onSelect stable, so selecting one card does not re-render the others.
+  const order = useRef<string[]>([]);
+  order.current = filtered.map((track) => track.name);
+  const nowPlaying = useNowPlaying();
+
   const { setFavorite, restore } = actions;
   const onAction = useCallback(
     (action: CardAction, track: TrackRecord) => {
       if (action === "open") setOpenName(track.name);
+      // Plays on the page's player from this track, then on through the tracks as sorted and filtered here.
+      if (action === "play") {
+        const index = order.current.indexOf(track.name);
+        if (index >= 0) nowPlaying.play({ playlist: section === "favorites" ? "Favorites" : "Library", names: order.current, index });
+      }
       if (action === "delete" || action === "hide") setPending({ kind: action, track });
       if (action === "favorite") {
         setFavorite.mutate(
@@ -95,12 +106,9 @@ export function Gallery({ section, layout, settings }: Props) {
       }
     },
     // Mutation objects change identity as they run; their mutate functions do not.
-    [setFavorite.mutate, restore.mutate, toast],
+    [setFavorite.mutate, restore.mutate, toast, nowPlaying, section],
   );
 
-  // Refs keep onSelect stable, so selecting one card does not re-render the others.
-  const order = useRef<string[]>([]);
-  order.current = filtered.map((track) => track.name);
   const anchor = useRef<string | null>(null);
 
   const onSelect = useCallback((track: TrackRecord, extend: boolean) => {
